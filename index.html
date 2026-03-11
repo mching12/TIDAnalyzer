@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training Intensity Distribution (TID)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0d0f0e;
+    --surface: #141714;
+    --border:  #232823;
+    --text:    #e8ede9;
+    --muted:   #5a665b;
+    --accent:  #a8d5b5;
+    --z1: #4a9b6f;
+    --z2: #d4a843;
+    --z3: #c95c3a;
+    --z4: #b84a7e;
+    --z5: #7b5ea7;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 26px 40px 22px;
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+  }
+  header h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2rem; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  header span { font-size: 11px; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
+
+  main {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: calc(100vh - 69px);
+  }
+
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .section-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .model-toggle {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--border);
+  }
+  .model-btn {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px; letter-spacing: .15em;
+    text-transform: uppercase; font-weight: 600;
+    padding: 10px; background: var(--surface);
+    color: var(--muted); border: none; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .model-btn.active { background: var(--accent); color: #0d0f0e; }
+
+  .field { margin-bottom: 12px; }
+  .field label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 5px; font-size: 11px; letter-spacing: .05em;
+  }
+  .badge { padding: 2px 7px; border-radius: 2px; font-size: 10px; font-weight: 500; }
+  .bz1 { background: rgba( 74,155,111,.18); color: var(--z1); }
+  .bz2 { background: rgba(212,168, 67,.18); color: var(--z2); }
+  .bz3 { background: rgba(201, 92, 58,.18); color: var(--z3); }
+  .bz4 { background: rgba(184, 74,126,.18); color: var(--z4); }
+  .bz5 { background: rgba(123, 94,167,.18); color: var(--z5); }
+  .bmax{ background: rgba(168,213,181,.10); color: var(--accent); }
+
+  input[type="number"] {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px; padding: 8px 11px; outline: none;
+    transition: border-color .2s; -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button { display: none; }
+  input[type="number"]:focus { border-color: var(--accent); }
+  input:disabled { opacity: .4; }
+
+  .zone-range { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  .drop-zone {
+    border: 1px dashed var(--border); padding: 24px 14px;
+    text-align: center; cursor: pointer;
+    transition: border-color .2s, background .2s; position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent); background: rgba(168,213,181,.04);
+  }
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0;
+    cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon { font-size: 22px; margin-bottom: 8px; opacity: .4; }
+  .drop-zone p { font-size: 11px; color: var(--muted); line-height: 1.7; }
+  .drop-zone strong { color: var(--accent); font-weight: 500; }
+  #file-list {
+    margin-top: 8px; font-size: 10px; color: var(--muted);
+    line-height: 1.9; max-height: 80px; overflow-y: auto;
+  }
+
+  .btn-run {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px; letter-spacing: .18em;
+    text-transform: uppercase; font-weight: 700;
+    background: var(--accent); color: #0d0f0e;
+    border: none; padding: 13px; cursor: pointer;
+    width: 100%; transition: opacity .2s; flex-shrink: 0;
+  }
+  .btn-run:hover { opacity: .85; }
+  .btn-run:disabled { opacity: .35; cursor: not-allowed; }
+
+  .error-msg { color: var(--z3); font-size: 11px; margin-top: 6px; }
+
+  section { padding: 32px 40px; overflow-x: auto; }
+
+  .empty-state {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; gap: 12px; color: var(--muted); text-align: center;
+  }
+  .empty-state .big { font-size: 40px; opacity: .3; }
+  .empty-state p { font-size: 11px; letter-spacing: .05em; }
+
+  #report { display: none; }
+
+  .report-header {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin-bottom: 24px;
+  }
+  .report-header h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.4rem; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase;
+  }
+  .report-meta { font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+
+  /* ── Overview panel: horizontal chart + stats side by side ── */
+  .overview-panel {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 1px;
+    background: var(--border);
+    margin-bottom: 32px;
+  }
+  .vchart-wrap {
+    background: var(--surface);
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .chart-title {
+    font-size: 10px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 18px;
+  }
+  /* horizontal bar rows */
+  .hchart-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 64px 48px;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .hchart-row:last-child { margin-bottom: 0; }
+  .hchart-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: .06em;
+  }
+  .hchart-track {
+    background: rgba(255,255,255,.04);
+    height: 20px;
+    overflow: hidden;
+    position: relative;
+  }
+  .hchart-fill {
+    height: 100%;
+    transition: width .7s cubic-bezier(.4,0,.2,1);
+    position: relative;
+  }
+  .hchart-fill::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 50%, rgba(255,255,255,.07));
+  }
+  .hchart-time { font-size: 11px; color: var(--text); white-space: nowrap; text-align: right; }
+  .hchart-pct {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px; font-weight: 600; text-align: right;
+  }
+
+  /* ── Stats panel ── */
+  .stats-panel {
+    background: var(--surface);
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;  /* vertically center content, kills dead space */
+  }
+  .stat-total {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-total-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2.2rem; font-weight: 600; color: var(--text);
+  }
+  .stat-total-label {
+    font-size: 10px; color: var(--muted);
+    letter-spacing: .12em; text-transform: uppercase;
+  }
+  .stat-zones { display: flex; flex-direction: column; gap: 14px; }
+  .stat-row {
+    display: grid;
+    grid-template-columns: 28px 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .stat-zlabel {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: .06em;
+  }
+  .stat-zname { font-size: 10px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .stat-ztime { font-size: 12px; color: var(--text); white-space: nowrap; text-align: right; }
+  .stat-zpct {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px; font-weight: 600; text-align: right; min-width: 50px;
+  }
+
+  /* ── Table ── */
+  .table-title { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); text-align: left; padding: 7px 12px;
+    border-bottom: 1px solid var(--border); font-weight: 400; white-space: nowrap;
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid rgba(35,40,35,.5); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  tfoot td {
+    border-top: 1px solid var(--border); border-bottom: none;
+    font-weight: 500; font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px; letter-spacing: .04em; padding-top: 12px;
+  }
+
+  .bar-cell { display: flex; gap: 2px; height: 6px; min-width: 80px; }
+  .bar-cell-seg { height: 100%; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Training Intensity Distribution (TID)</h1>
+  <span>Garmin .tcx · polarized model</span>
+</header>
+
+<main>
+  <aside>
+
+    <div>
+      <div class="section-label">Zone Model</div>
+      <div class="model-toggle">
+        <button class="model-btn active" id="btn-3z" onclick="setModel(3)">3-Zone</button>
+        <button class="model-btn"        id="btn-5z" onclick="setModel(5)">5-Zone</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Zone Boundaries (BPM)</div>
+
+      <div class="field">
+        <label>Max Heart Rate <span class="badge bmax">bpm</span></label>
+        <input type="number" id="maxHR" value="185" min="100" max="250">
+      </div>
+
+      <div class="field">
+        <label>Z5 Hard <span class="badge bz3" id="last-z-badge">Z3</span></label>
+        <input type="number" id="zLastDisplay" disabled>
+        <div class="zone-range" id="r-zlast"></div>
+      </div>
+
+      <div class="field" id="f-z4" style="display:none">
+        <label>Z4 upper limit <span class="badge bz4">Z4</span></label>
+        <input type="number" id="z4Max" value="176" min="63" max="250">
+        <div class="zone-range" id="r-z4"></div>
+      </div>
+
+      <div class="field" id="f-z3" style="display:none">
+        <label>Z3 upper limit <span class="badge bz3">Z3</span></label>
+        <input type="number" id="z3Max" value="167" min="62" max="250">
+        <div class="zone-range" id="r-z3"></div>
+      </div>
+
+      <div class="field">
+        <label>Z2 upper limit <span class="badge bz2">Z2</span></label>
+        <input type="number" id="z2Max" value="157" min="61" max="250">
+        <div class="zone-range" id="r-z2">Threshold · 139–157 bpm</div>
+      </div>
+
+      <div class="field">
+        <label>Z1 upper limit <span class="badge bz1">Z1</span></label>
+        <input type="number" id="z1Max" value="139" min="60" max="249">
+        <div class="zone-range" id="r-z1">Easy · &lt; 139 bpm</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Activities</div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".tcx" multiple>
+        <div class="drop-icon">⬆</div>
+        <p><strong>Drop .tcx files here</strong><br>or click to browse</p>
+        <div id="file-list"></div>
+      </div>
+      <div id="upload-error" class="error-msg"></div>
+    </div>
+
+    <button class="btn-run" id="btn-run" disabled>Analyse →</button>
+
+  </aside>
+
+  <section>
+    <div class="empty-state" id="empty-state">
+      <div class="big">◎</div>
+      <p>Configure zones, upload .tcx files,<br>then hit Analyse</p>
+    </div>
+
+    <div id="report">
+      <div class="report-header">
+        <h2>Zone Report</h2>
+        <div class="report-meta" id="report-meta"></div>
+      </div>
+      <div class="overview-panel">
+        <div class="vchart-wrap">
+          <div class="chart-title">Zone distribution</div>
+          <div id="bar-chart"></div>
+        </div>
+        <div class="stats-panel" id="stats-panel"></div>
+      </div>
+      <div class="table-title">Per activity breakdown</div>
+      <table>
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+        <tfoot id="table-foot"></tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// ── Zone definitions ───────────────────────────────────────────
+const ZONE_DEFS = {
+  3: [
+    { label: 'Z1', name: 'Easy',      color: 'var(--z1)' },
+    { label: 'Z2', name: 'Threshold', color: 'var(--z2)' },
+    { label: 'Z3', name: 'Hard',      color: 'var(--z3)' },
+  ],
+  5: [
+    { label: 'Z1', name: 'Recovery',  color: 'var(--z1)' },
+    { label: 'Z2', name: 'Aerobic',   color: 'var(--z2)' },
+    { label: 'Z3', name: 'Tempo',     color: 'var(--z3)' },
+    { label: 'Z4', name: 'Threshold', color: 'var(--z4)' },
+    { label: 'Z5', name: 'Max',       color: 'var(--z5)' },
+  ],
+};
+
+let currentModel = 3;
+
+function setModel(n) {
+  currentModel = n;
+  document.getElementById('btn-3z').classList.toggle('active', n === 3);
+  document.getElementById('btn-5z').classList.toggle('active', n === 5);
+  document.getElementById('f-z3').style.display = n === 5 ? '' : 'none';
+  document.getElementById('f-z4').style.display = n === 5 ? '' : 'none';
+  document.getElementById('last-z-num').textContent = n;
+  const badge = document.getElementById('last-z-badge');
+  badge.textContent = `Z${n}`;
+  badge.className = `badge bz${n}`;
+  updateLabels();
+}
+
+// ── Boundary inputs ────────────────────────────────────────────
+const inp = {
+  z1: document.getElementById('z1Max'),
+  z2: document.getElementById('z2Max'),
+  z3: document.getElementById('z3Max'),
+  z4: document.getElementById('z4Max'),
+};
+
+function getBoundaries() {
+  const b = [parseInt(inp.z1.value)||0, parseInt(inp.z2.value)||0];
+  if (currentModel === 5) {
+    b.push(parseInt(inp.z3.value)||0);
+    b.push(parseInt(inp.z4.value)||0);
+  }
+  return b;
+}
+
+function updateLabels() {
+  const b = getBoundaries();
+  document.getElementById('r-z1').textContent    = `< ${b[0]} bpm`;
+  document.getElementById('r-z2').textContent    = `${b[0]}–${b[1]} bpm`;
+  if (currentModel === 5) {
+    document.getElementById('r-z3').textContent  = `${b[1]}–${b[2]} bpm`;
+    document.getElementById('r-z4').textContent  = `${b[2]}–${b[3]} bpm`;
+    document.getElementById('r-zlast').textContent = `> ${b[3]} bpm`;
+    document.getElementById('zLastDisplay').value  = b[3] + 1;
+  } else {
+    document.getElementById('r-zlast').textContent = `> ${b[1]} bpm`;
+    document.getElementById('zLastDisplay').value  = b[1] + 1;
+  }
+}
+
+Object.values(inp).forEach(el => el.addEventListener('input', updateLabels));
+updateLabels();
+
+// ── File handling ──────────────────────────────────────────────
+let uploadedFiles = [];
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const btnRun    = document.getElementById('btn-run');
+const uploadErr = document.getElementById('upload-error');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  handleFiles([...e.dataTransfer.files]);
+});
+fileInput.addEventListener('change', () => handleFiles([...fileInput.files]));
+
+function handleFiles(files) {
+  const tcx = files.filter(f => f.name.toLowerCase().endsWith('.tcx'));
+  if (!tcx.length) { uploadErr.textContent = 'No .tcx files found.'; return; }
+  uploadErr.textContent = '';
+  uploadedFiles = tcx;
+  document.getElementById('file-list').innerHTML = tcx.map(f => `▸ ${f.name}`).join('<br>');
+  btnRun.disabled = false;
+}
+
+// ── TCX parsing ────────────────────────────────────────────────
+function parseTCX(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const firstTime = doc.querySelector('Trackpoint Time');
+  const date = firstTime ? firstTime.textContent.slice(0, 10) : '—';
+  const points = [];
+  for (const tp of doc.querySelectorAll('Trackpoint')) {
+    const tEl  = tp.querySelector('Time');
+    const hrEl = tp.querySelector('HeartRateBpm Value');
+    if (!tEl || !hrEl) continue;
+    const t  = new Date(tEl.textContent).getTime();
+    const hr = parseInt(hrEl.textContent);
+    if (!isNaN(t) && !isNaN(hr) && hr > 0) points.push({ t, hr });
+  }
+  return { date, points };
+}
+
+function assignZones(points, boundaries) {
+  const n = boundaries.length + 1;
+  const zones = {};
+  for (let i = 1; i <= n; i++) zones[i] = 0;
+  for (let i = 0; i < points.length; i++) {
+    const hr = points[i].hr;
+    let zone = n;
+    for (let z = 0; z < boundaries.length; z++) {
+      if (hr < boundaries[z]) { zone = z + 1; break; }
+    }
+    let delta = 1;
+    if (i > 0) delta = Math.min((points[i].t - points[i-1].t) / 1000, 60);
+    if (delta <= 0) delta = 1;
+    zones[zone] += delta;
+  }
+  return zones;
+}
+
+// ── Formatting ─────────────────────────────────────────────────
+function fmt(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  return h > 0
+    ? `${h}h ${String(m).padStart(2,'0')}m`
+    : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function pct(part, total) {
+  return total ? (100 * part / total).toFixed(1) : '0.0';
+}
+
+// ── Analyse ────────────────────────────────────────────────────
+btnRun.addEventListener('click', async () => {
+  const boundaries = getBoundaries();
+  for (let i = 1; i < boundaries.length; i++) {
+    if (boundaries[i] <= boundaries[i-1]) {
+      uploadErr.textContent = 'Zone boundaries must be in ascending order.';
+      return;
+    }
+  }
+  uploadErr.textContent = '';
+  btnRun.disabled = true;
+  btnRun.textContent = 'Processing…';
+
+  const n = boundaries.length + 1;
+  const cum = {};
+  for (let i = 1; i <= n; i++) cum[i] = 0;
+  const rows = [];
+
+  for (const file of uploadedFiles) {
+    const text = await file.text();
+    const { date, points } = parseTCX(text);
+    if (!points.length) continue;
+    const zones = assignZones(points, boundaries);
+    let total = 0;
+    for (let i = 1; i <= n; i++) { total += zones[i]; cum[i] += zones[i]; }
+    rows.push({ date, name: file.name.replace(/\.tcx$/i, ''), zones, total });
+  }
+
+  renderReport(rows, cum, n, boundaries);
+  btnRun.disabled = false;
+  btnRun.textContent = 'Analyse →';
+});
+
+// ── Render ─────────────────────────────────────────────────────
+function renderReport(rows, cum, n, boundaries) {
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('report').style.display = 'block';
+
+  const defs = ZONE_DEFS[n];
+  let cumTotal = 0;
+  for (let i = 1; i <= n; i++) cumTotal += cum[i];
+
+  document.getElementById('report-meta').textContent =
+    `${rows.length} activit${rows.length === 1 ? 'y' : 'ies'} · ${new Date().toLocaleDateString()}`;
+
+  // ── Horizontal bar chart ────────────────────────────────────
+  // Bars scale relative to the longest zone so differences are visible
+  const maxSec = Math.max(...defs.map((_, idx) => cum[idx + 1]));
+  document.getElementById('bar-chart').innerHTML = defs.map((z, idx) => {
+    const i = idx + 1;
+    const w = maxSec > 0 ? (cum[i] / maxSec * 100).toFixed(1) : 0;
+    const p = pct(cum[i], cumTotal);
+    return `
+      <div class="hchart-row">
+        <div class="hchart-label" style="color:${z.color}">${z.label}</div>
+        <div class="hchart-track">
+          <div class="hchart-fill" style="width:${w}%;background:${z.color};opacity:.85"></div>
+        </div>
+        <div class="hchart-time">${fmt(cum[i])}</div>
+        <div class="hchart-pct" style="color:${z.color}">${p}%</div>
+      </div>`;
+  }).join('');
+
+  // ── Stats panel (right of chart) ────────────────────────────
+  const zoneStats = defs.map((z, idx) => {
+    const i = idx + 1;
+    return `
+      <div class="stat-row">
+        <div class="stat-zlabel" style="color:${z.color}">${z.label}</div>
+        <div class="stat-zname">${z.name}</div>
+        <div class="stat-ztime">${fmt(cum[i])}</div>
+        <div class="stat-zpct" style="color:${z.color}">${pct(cum[i], cumTotal)}%</div>
+      </div>`;
+  }).join('');
+  document.getElementById('stats-panel').innerHTML = `
+    <div class="stat-total">
+      <div class="stat-total-value">${fmt(cumTotal)}</div>
+      <div class="stat-total-label">Total · ${rows.length} activit${rows.length === 1 ? 'y' : 'ies'}</div>
+    </div>
+    <div class="stat-zones">${zoneStats}</div>`;
+
+  // Table header
+  const zCols = defs.map(z =>
+    `<th style="color:${z.color}">${z.label} Time</th><th style="color:${z.color}">${z.label}%</th>`
+  ).join('');
+  document.getElementById('table-head').innerHTML =
+    `<tr><th>Date</th><th>Activity</th><th>Duration</th>${zCols}<th>Distribution</th></tr>`;
+
+  // Table rows
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById('table-body').innerHTML = rows.map(r => {
+    const cells = defs.map((z, idx) => {
+      const i = idx + 1;
+      const p = pct(r.zones[i], r.total);
+      return `<td style="color:${z.color}">${fmt(r.zones[i])}</td><td style="color:${z.color}">${p}%</td>`;
+    }).join('');
+    const bars = defs.map((z, idx) => {
+      const p = pct(r.zones[idx+1], r.total);
+      return `<div class="bar-cell-seg" style="background:${z.color};width:${p}%"></div>`;
+    }).join('');
+    return `
+      <tr>
+        <td>${r.date}</td>
+        <td style="color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.name}</td>
+        <td>${fmt(r.total)}</td>
+        ${cells}
+        <td><div class="bar-cell">${bars}</div></td>
+      </tr>`;
+  }).join('');
+
+  // Footer
+  const footCells = defs.map((z, idx) => {
+    const i = idx + 1;
+    const p = pct(cum[i], cumTotal);
+    return `<td style="color:${z.color}">${fmt(cum[i])}</td><td style="color:${z.color}">${p}%</td>`;
+  }).join('');
+  const footBars = defs.map((z, idx) => {
+    const p = pct(cum[idx+1], cumTotal);
+    return `<div class="bar-cell-seg" style="background:${z.color};width:${p}%"></div>`;
+  }).join('');
+  document.getElementById('table-foot').innerHTML = `
+    <tr>
+      <td colspan="2" style="color:var(--muted);font-size:11px;letter-spacing:.1em">TOTAL</td>
+      <td>${fmt(cumTotal)}</td>
+      ${footCells}
+      <td><div class="bar-cell">${footBars}</div></td>
+    </tr>`;
+}
+</script>
+</body>
+</html>
